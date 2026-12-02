@@ -46,7 +46,7 @@ For a `JobProcessor` in `com.example`, the compiler plugin turns `log` into a re
 ```kotlin
 plugins {
     kotlin("jvm") version "2.4.21"
-    id("io.github.wordyarc.akki") version "0.4.1"
+    id("io.github.wordyarc.akki") version "0.4.2"
 }
 ```
 
@@ -58,7 +58,7 @@ Other akki modules take the version of the Gradle plugin. With `akki-bom` as a p
 
 ```kotlin
 dependencies {
-    testImplementation(platform("io.github.wordyarc:akki-bom:0.4.1"))
+    testImplementation(platform("io.github.wordyarc:akki-bom:0.4.2"))
     testImplementation("io.github.wordyarc:akki-test")
     testImplementation("io.github.wordyarc:akki-test-coroutines")
 }
@@ -298,6 +298,7 @@ All artifacts are published under the group `io.github.wordyarc` with the same v
 
 | akki    | Kotlin                                            |
 |---------|---------------------------------------------------|
+| `0.4.2` | `2.4.0`, `2.4.10`, `2.4.20`, `2.4.21`, `2.5.0`    |
 | `0.4.1` | `2.4.0`, `2.4.10`, `2.4.20`, `2.4.21`, `2.5.0`    |
 | `0.4.0` | `2.4.0`, `2.4.10`, `2.4.20`, `2.4.21`, `2.5.0`    |
 | `0.3.0` | `2.4.0`, `2.4.10`, `2.4.20`, `2.4.21`             |
