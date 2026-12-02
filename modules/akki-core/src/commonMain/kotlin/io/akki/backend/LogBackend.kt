@@ -39,9 +39,9 @@ public fun interface LogBackend {
      * failure.
      *
      * If this function throws, the code that logs is not affected: the record is dropped, and the failure is
-     * reported to stderr once per backend. The next record tries again. On the JVM there are two exceptions to
-     * this: after a `LinkageError` the logger stays silent until another backend is installed, and a
-     * `VirtualMachineError` is rethrown to the code that logs.
+     * reported to stderr once per backend. The next record tries again. Two cases differ on the JVM: after a
+     * `LinkageError` the logger stays silent until another backend is installed, and a `VirtualMachineError` is
+     * rethrown to the code that logs.
      */
     public fun bind(loggerName: String): LoggerBinding
 }

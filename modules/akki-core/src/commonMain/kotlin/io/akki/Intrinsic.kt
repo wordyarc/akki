@@ -39,8 +39,8 @@ public val log: Logger
 /**
  * Returns the logger of the enclosing class or file, the same one [log] refers to at this point in the code.
  *
- * Use it to keep the logger in a property. Whoever reads the property gets the logger of the class that declared
- * it, whereas [log] is resolved anew wherever it is used:
+ * Use it to keep the logger in a property. Whoever reads the property gets the logger of the class or file that
+ * declares it, whereas [log] is resolved anew wherever it is used:
  *
  * ```
  * class Outer {

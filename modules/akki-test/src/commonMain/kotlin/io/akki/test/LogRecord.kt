@@ -12,6 +12,8 @@ import io.akki.LogContext
  * assertEquals(LogRecord("orders", Level.INFO, "placed", fields = mapOf("id" to 1)), records.single())
  * ```
  *
+ * One caveat: [cause] is equal only to the same exception instance, because exceptions do not compare by value.
+ *
  * @property context the log context that was current on the logging thread when the record was written.
  */
 public class LogRecord(

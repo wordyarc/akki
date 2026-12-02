@@ -27,7 +27,7 @@ public expect object Log {
      * Returns the logger of the given class.
      *
      * A class without a qualified name (a local class, an anonymous object, a lambda) shares the logger of the
-     * class around it. A companion object and an enum entry share the logger of the class they belong to.
+     * class or file around it. A companion object and an enum entry share the logger of the class they belong to.
      */
     public fun of(kClass: KClass<*>): Logger
 
