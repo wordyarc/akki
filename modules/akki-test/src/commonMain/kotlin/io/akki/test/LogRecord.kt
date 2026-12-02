@@ -3,6 +3,17 @@ package io.akki.test
 import io.akki.Level
 import io.akki.LogContext
 
+/**
+ * A log record captured by [recordLogs], [RecordingBackend] or [RecordingLogger].
+ *
+ * Records compare by value, so a test can assert on a whole record:
+ *
+ * ```
+ * assertEquals(LogRecord("orders", Level.INFO, "placed", fields = mapOf("id" to 1)), records.single())
+ * ```
+ *
+ * @property context the log context that was current on the logging thread when the record was written.
+ */
 public class LogRecord(
     public val loggerName: String,
     public val level: Level,
@@ -11,6 +22,9 @@ public class LogRecord(
     fields: Map<String, Any?> = emptyMap(),
     public val context: LogContext = LogContext.EMPTY,
 ) {
+    /**
+     * The record's own fields. Context fields are not included; they are in [context].
+     */
     public val fields: Map<String, Any?> = fields.toMap()
 
     override fun equals(other: Any?): Boolean =

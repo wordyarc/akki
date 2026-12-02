@@ -2,6 +2,22 @@ package io.akki.backend
 
 import io.akki.Level
 
+/**
+ * Returns a backend that writes only the records [predicate] accepts.
+ *
+ * The predicate gets the logger name and the level before the message is built, so a rejected record costs as
+ * little as a disabled level: its message lambda never runs. It runs on the thread that logs and can look at
+ * [LogContext.current][io.akki.LogContext.current]:
+ *
+ * ```
+ * val tenantDebug = backend.filter { _, level ->
+ *     level >= Level.INFO || LogContext.current()["tenant"] == "acme"
+ * }
+ * ```
+ *
+ * A filter can only narrow: an accepted record is still written only if this backend has the level enabled. If
+ * the predicate throws, the record is dropped, as with any failure in [LoggerBinding.resolve].
+ */
 public fun LogBackend.filter(predicate: (loggerName: String, level: Level) -> Boolean): LogBackend =
     FilteredBackend(this, predicate)
 

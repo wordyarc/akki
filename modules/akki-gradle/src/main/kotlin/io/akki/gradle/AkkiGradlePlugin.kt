@@ -9,6 +9,18 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.SubpluginArtifact
 import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
 
+/**
+ * The akki Gradle plugin.
+ *
+ * It adds the [akki][AkkiExtension] extension to the project and then sets up each Kotlin compilation:
+ *
+ * - JVM and Android: applies the akki compiler plugin and adds `akki-core` to `implementation`;
+ * - JVM only: also adds the module of the selected [backend][AkkiJvmOptions.backend] to `runtimeOnly` and writes
+ *   the runtime settings into the main source set's resources;
+ * - other targets: nothing.
+ *
+ * On the compile classpath of these compilations, every akki module is pinned to the plugin's version.
+ */
 public class AkkiGradlePlugin : KotlinCompilerPluginSupportPlugin {
     override fun apply(target: Project) {
         val extension = target.extensions.create(EXTENSION_NAME, AkkiExtension::class.java)

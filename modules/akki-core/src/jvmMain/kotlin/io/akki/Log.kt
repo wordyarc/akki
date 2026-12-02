@@ -12,6 +12,12 @@ public actual object Log {
 
     public actual inline fun <reified T : Any> of(): Logger = of(T::class)
 
+    /**
+     * Returns the logger of the given Java class, the same one [of] returns for its Kotlin class.
+     *
+     * In a base class, `Log.of(javaClass)` gives each subclass a logger under its own name. From Java:
+     * `Log.of(JobProcessor.class)`.
+     */
     @JvmStatic
     public fun of(jClass: Class<*>): Logger = getLogger(loggerName(jClass))
 

@@ -1,5 +1,11 @@
 package io.akki
 
+/**
+ * Marks API that changes logging for the whole process.
+ *
+ * Its effect is not limited to the calling code or thread and lasts until it is undone, so read the documentation
+ * of the marked declaration before opting in.
+ */
 @MustBeDocumented
 @Retention(AnnotationRetention.BINARY)
 @Target(
@@ -14,6 +20,9 @@ package io.akki
 )
 public annotation class DelicateAkkiApi
 
+/**
+ * Marks experimental API: it can change or be removed in any release.
+ */
 @MustBeDocumented
 @Retention(AnnotationRetention.BINARY)
 @Target(
@@ -28,6 +37,12 @@ public annotation class DelicateAkkiApi
 )
 public annotation class ExperimentalAkkiApi
 
+/**
+ * Marks API that akki modules use to talk to each other.
+ *
+ * It is public for technical reasons only. Do not use it outside akki: it can change or disappear in any release
+ * without notice.
+ */
 @MustBeDocumented
 @Retention(AnnotationRetention.BINARY)
 @Target(
