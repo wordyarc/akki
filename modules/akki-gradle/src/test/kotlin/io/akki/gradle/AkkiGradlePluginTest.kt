@@ -2,9 +2,11 @@ package io.akki.gradle
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Properties
 import java.util.jar.JarFile
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
+import kotlin.io.path.inputStream
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.test.Test
@@ -253,6 +255,22 @@ class AkkiGradlePluginTest {
             "akki: 'akki-slf4j' is not a class name: expected the class name of a LogBackend, " +
                 "for example com.example.TenantBackend",
         )
+    }
+
+    @Test
+    fun `ships a backend class name outside ASCII in a form the runtime reads back`(@TempDir projectDirectory: Path) {
+        prepareConsumer(
+            projectDirectory,
+            Consumer.Core,
+            extra = """akki { jvm { backend = io.akki.gradle.AkkiBackend.fromClassName("consumer.Журнал") } }""",
+        )
+
+        gradleRunner(projectDirectory, "processResources").build()
+
+        val shipped = Properties().apply {
+            projectDirectory.resolve("build/resources/main/$AKKI_PROPERTIES").inputStream().use(::load)
+        }
+        assertEquals("consumer.Журнал", shipped.getProperty("io.akki.backend"))
     }
 
     @Test

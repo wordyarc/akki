@@ -34,7 +34,7 @@ internal abstract class WriteAkkiProperties : DefaultTask() {
         directory.mkdirs()
         val properties = listOfNotNull(
             loggerNameStyle.orNull?.let { "$LOGGER_NAME_STYLE_PROPERTY=${it.propertyValue()}" },
-            backend.orNull?.let { "$BACKEND_PROPERTY=$it" },
+            backend.orNull?.let { "$BACKEND_PROPERTY=${it.withUnicodeEscapes()}" },
             slf4jContext.orNull?.let { "$SLF4J_CONTEXT_PROPERTY=${validated(it).propertyValue()}" },
         )
         if (properties.isEmpty()) return
@@ -54,6 +54,12 @@ internal abstract class WriteAkkiProperties : DefaultTask() {
     }
 
     private fun Enum<*>.propertyValue(): String = name.lowercase().replace('_', '-')
+
+    private fun String.withUnicodeEscapes(): String = buildString {
+        for (char in this@withUnicodeEscapes) {
+            if (char in ' '..'~') append(char) else append("\\u").append(char.code.toString(16).padStart(4, '0'))
+        }
+    }
 
     companion object {
         const val AKKI_PROPERTIES_RESOURCE: String = "META-INF/akki.properties"
