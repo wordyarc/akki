@@ -7,9 +7,9 @@ import org.gradle.api.tasks.Nested
 /**
  * The lowest level the compiler plugin keeps in compiled code.
  *
- * Logging calls below it are removed from the bytecode for good: no runtime configuration can turn them back on.
- * A removed call still evaluates its arguments, but not its message lambda, and `isEnabled` with a constant level
- * below the threshold compiles to `false`.
+ * Logging calls below it are removed from the bytecode, and no runtime configuration can restore them. A removed
+ * call still evaluates its arguments, but not its message lambda, and `isEnabled` with a constant level below the
+ * threshold compiles to `false`.
  */
 public enum class MinLevel {
     /**
@@ -65,7 +65,7 @@ public enum class Slf4jContext {
  * The logging backend of a JVM application. It decides both which akki module the Gradle plugin adds to the
  * runtime classpath and which backend class akki uses at run time.
  *
- * Use one of the constants, or [fromClassName] for your own backend.
+ * Use one of the constants, or [fromClassName] for a custom backend.
  */
 public class AkkiBackend private constructor(
     internal val className: String?,
@@ -94,7 +94,7 @@ public class AkkiBackend private constructor(
         /**
          * Adds no module and selects nothing: akki chooses at run time among the backends on the classpath.
          *
-         * Meant for libraries, which should leave the choice to the application.
+         * It is intended for libraries, which should leave the choice to the application.
          */
         @JvmField
         public val NONE: AkkiBackend = AkkiBackend(null, null)
@@ -102,7 +102,7 @@ public class AkkiBackend private constructor(
         private val builtIn: List<AkkiBackend> = listOf(SLF4J, SYSTEM_LOGGER)
 
         /**
-         * Returns a backend that selects your own `LogBackend` implementation by its class name.
+         * Returns a backend that selects a custom `LogBackend` implementation by its class name.
          *
          * The plugin adds no module for it, so the class must come from the project's dependencies. It must also
          * be registered through `ServiceLoader` as a provider of `io.akki.backend.LogBackend`: akki looks the
@@ -155,9 +155,9 @@ public abstract class AkkiSlf4jOptions {
 /**
  * Runtime settings of akki on the JVM.
  *
- * Whatever you set here is written to `META-INF/akki.properties` in the main source set's resources and ships
- * with the compiled classes. It then applies to every application that has those classes on its classpath, so
- * these settings are for applications. A library should leave them unset, or at most set [backend] to
+ * Configured settings are written to `META-INF/akki.properties` in the main source set's resources and ship with
+ * the compiled classes. They then apply to every application that has those classes on its classpath, so they
+ * are intended for applications. A library should leave them unset, or at most set [backend] to
  * [AkkiBackend.NONE]. At run time, a JVM system property with the same name overrides the resource.
  */
 public abstract class AkkiJvmOptions {
@@ -197,10 +197,11 @@ public abstract class AkkiJvmOptions {
  * ```
  * akki {
  *     compilerOptions {
- *         minLevel = MinLevel.INFO
+ *         minLevel = MinLevel.INFO                    // Removes trace and debug calls from the bytecode
  *     }
  *     jvm {
- *         backend = AkkiBackend.SYSTEM_LOGGER
+ *         backend = AkkiBackend.SYSTEM_LOGGER         // Adds akki-system instead of akki-slf4j
+ *         loggerNameStyle = LoggerNameStyle.JVM_CLASS // Names loggers com.example.Outer$Inner, not Outer.Inner
  *     }
  * }
  * ```

@@ -6,31 +6,49 @@ import kotlin.jvm.JvmOverloads
 /**
  * Writes log records under a [name].
  *
- * Get a logger from the [log] property or from the [Log] factory. Those loggers are thread-safe.
+ * Loggers are obtained from the [log] property or from the [Log] factory. Such loggers are thread-safe.
  *
  * Each level has two forms: a plain message, and a lambda that builds the message only if the level is enabled.
  *
  * ```
+ * val log = Log.named("example")
+ * val cause = IllegalStateException("boom")
+ * val items = List(1_000) { it }
+ *
  * log.info("started")
- * log.debug { "queue: ${queue.dump()}" }
- * log.error(cause) { "job ${job.id} failed" }
- * log.warn(cause, mapOf("jobId" to job.id, "attempt" to attempt)) { "retrying" }
+ * log.warn("retrying", cause)
+ * log.info("accepted", fields = mapOf("requestId" to 7))
+ * log.debug { "items: ${items.joinToString()}" } // The string is built only if DEBUG is enabled
+ * log.error(cause) { "failed" }
  * ```
  *
  * Only the lambda is lazy. Every other argument, `fields` included, is evaluated even if the level is disabled
  * and the record is dropped. Fields that are expensive to compute can be added inside the lambda with [field].
  *
- * A logging call does not swallow exceptions: if the message lambda throws, or the backend fails while writing
- * the record, the exception reaches the caller.
+ * A logging call does not catch exceptions: if the message lambda throws, or the backend fails while writing the
+ * record, the exception reaches the caller.
  *
  * With the compiler plugin's `minLevel` option, calls below that level are removed at compile time. Their
  * lambdas never run, but their other arguments are still evaluated.
  *
- * The lambda has the type `context(RecordScope) () -> String`, so a plain `() -> String` value is not accepted
- * as a message. Call it inside the lambda instead: `log.info { message() }`.
+ * The lambda has the type `context(RecordScope) () -> String`, so a value of the type `() -> String` is not
+ * accepted as a message and has to be called inside the lambda: `log.info { message() }`.
  *
- * To write your own logger, for example a decorator, implement [name] and [sink]. The logging functions and
- * [isEnabled] are final and go through [sink].
+ * A custom logger implements [name] and [sink]. The logging functions and [isEnabled] are final and go through
+ * [sink]:
+ *
+ * ```
+ * class AtLeast(private val delegate: Logger, private val minLevel: Level) : Logger() {
+ *     override val name: String get() = delegate.name
+ *
+ *     override fun sink(level: Level): Sink? = if (level >= minLevel) delegate.sink(level) else null
+ * }
+ *
+ * val log = AtLeast(Log.named("example"), Level.WARN)
+ * log.info("first")                  // Dropped
+ * log.warn("second")                 // Written by the logger "example"
+ * println(log.isEnabled(Level.INFO)) // Prints "false"
+ * ```
  */
 public abstract class Logger {
     /**
@@ -55,7 +73,17 @@ public abstract class Logger {
      * Returns `true` if records at [level] are written, that is, if [sink] returns a sink for it.
      *
      * A logging call checks the level itself and does not run the message lambda when the level is disabled, so
-     * there is no need to guard it. Use this function to skip work that goes beyond a single record.
+     * there is no need to guard it. Use this function to skip work that goes beyond a single record:
+     *
+     * ```
+     * val items = List(1_000) { it }
+     *
+     * if (log.isEnabled(Level.DEBUG)) {
+     *     val stats = items.groupingBy { it % 2 == 0 }.eachCount() // Skipped when DEBUG is disabled
+     *     log.debug("even: ${stats[true]}")
+     *     log.debug("odd: ${stats[false]}")
+     * }
+     * ```
      *
      * With the compiler plugin's `minLevel` option, a call with a constant level below the threshold compiles to
      * `false`.

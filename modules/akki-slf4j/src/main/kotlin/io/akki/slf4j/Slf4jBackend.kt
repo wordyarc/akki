@@ -11,16 +11,18 @@ import org.slf4j.event.Level as Slf4jLevel
 /**
  * The backend that writes records through SLF4J 2.
  *
- * akki picks it up automatically when `akki-slf4j` and an SLF4J 2 provider, such as logback-classic, are on the
- * classpath. Create an instance yourself only to build your own backend on top of it:
+ * akki selects it automatically when `akki-slf4j` and an SLF4J 2 provider, such as logback-classic, are on the
+ * classpath. An instance is created directly only to build another backend on top of it:
  *
  * ```
- * class TenantBackend : LogBackend by Slf4jBackend().filter { _, level ->
- *     level >= Level.INFO || LogContext.current()["tenant"] == "acme"
- * }
+ * // Drops everything below WARN from the loggers of one package.
+ * // The parentheses are required: in a class header, a trailing lambda after `by` does not compile.
+ * class QuietBackend : LogBackend by Slf4jBackend().filter({ loggerName, level ->
+ *     level >= Level.WARN || !loggerName.startsWith("org.noisy.")
+ * })
  * ```
  *
- * How a record maps to SLF4J:
+ * A record maps to an SLF4J event as follows:
  *
  * - logger names and levels map one to one, and the provider decides for every record whether its level is
  *   enabled;
@@ -30,6 +32,16 @@ import org.slf4j.event.Level as Slf4jLevel
  * - the caller location is the Kotlin code that logs, if the provider supports caller boundaries, as logback
  *   does. A call from Java is reported as `io.akki.Logger`, unless that class is added to logback's
  *   `frameworkPackages`.
+ *
+ * For example, with logback:
+ *
+ * ```
+ * withLogFields("requestId" to 7) {
+ *     Log.named("orders").info("placed", fields = mapOf("id" to 1))
+ * }
+ * // With the pattern "%level %logger - %msg %kvp", logback prints:
+ * // INFO orders - placed requestId="7" id="1"
+ * ```
  */
 public class Slf4jBackend : LogBackend {
     private val target: ContextTarget

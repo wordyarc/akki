@@ -15,8 +15,19 @@ public actual object Log {
     /**
      * Returns the logger of the given Java class, the same one [of] returns for its Kotlin class.
      *
-     * In a base class, `Log.of(javaClass)` gives each subclass a logger under its own name. From Java:
-     * `Log.of(JobProcessor.class)`.
+     * In a base class, `Log.of(javaClass)` gives each subclass a logger under its own name:
+     *
+     * ```
+     * abstract class Base {
+     *     protected val log = Log.of(javaClass)
+     * }
+     *
+     * class Impl : Base() {
+     *     fun run() = println(log.name) // Prints "com.example.Impl"
+     * }
+     * ```
+     *
+     * From Java: `Log.of(Impl.class)`.
      */
     @JvmStatic
     public fun of(jClass: Class<*>): Logger = getLogger(loggerName(jClass))

@@ -9,13 +9,17 @@ import io.akki.test.internal.LockFreeAppendList
 /**
  * A thread-safe logger that keeps every record written to it in memory.
  *
- * Pass it to code that takes a [Logger] as a parameter. It works on its own, with no backend and no
- * [recordLogs]:
+ * It can be passed to code that takes a [Logger] as a parameter. It needs neither a backend nor [recordLogs]:
  *
  * ```
+ * class Greeter(private val log: Logger) {
+ *     fun greet(name: String) = log.info("hello, $name")
+ * }
+ *
  * val logger = RecordingLogger(minLevel = Level.INFO)
- * Processor(logger).run(Job("nightly-report"))
- * assertEquals("started nightly-report", logger.records.single().message)
+ * Greeter(logger).greet("world")
+ *
+ * println(logger.records.single().message) // Prints "hello, world"
  * ```
  *
  * @param minLevel the lowest level to record. Lower levels are disabled.
@@ -32,8 +36,8 @@ public class RecordingLogger(
     }
 
     /**
-     * A snapshot of the records written so far, in order. Later records do not show up in a list you already
-     * hold.
+     * A snapshot of the records written so far, in order. Records written later do not appear in a list returned
+     * earlier.
      */
     public val records: List<LogRecord>
         get() = recorded.toList()

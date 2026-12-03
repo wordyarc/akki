@@ -9,19 +9,27 @@ import io.akki.internal.currentContextOrNull
 import io.micrometer.context.ThreadLocalAccessor
 
 /**
- * Connects [LogContext] to Micrometer context-propagation, so that the context survives thread hops in Reactor
- * and Spring.
+ * Connects [LogContext] to Micrometer context-propagation, so that Reactor and Spring carry the context between
+ * threads.
  *
- * You do not call the accessor yourself. It is registered through `ServiceLoader`, and anything built on
- * Micrometer's `ContextRegistry` uses it to capture the current log context and make it current on the thread
+ * The accessor is not called directly. It is registered through `ServiceLoader`, and libraries built on
+ * Micrometer's `ContextRegistry` use it to capture the current log context and to make it current on the thread
  * where the work continues: Reactor with automatic context propagation, Spring's
- * `ContextPropagatingTaskDecorator`. The application has to add the Micrometer `context-propagation` library
- * itself.
+ * `ContextPropagatingTaskDecorator`. The Micrometer `context-propagation` library must be added by the
+ * application.
  *
  * To give a reactive chain a log context, put it into the Reactor context under [KEY]:
  *
  * ```
- * chain.filter(exchange).contextWrite { it.put(LogContextAccessor.KEY, LogContext("requestId" to id)) }
+ * Hooks.enableAutomaticContextPropagation()
+ *
+ * val seen = Mono.just("value")
+ *     .subscribeOn(Schedulers.boundedElastic())
+ *     .handle<LogContext> { _, sink -> sink.next(LogContext.current()) } // Runs on a Reactor thread
+ *     .contextWrite { it.put(LogContextAccessor.KEY, LogContext("requestId" to 7)) }
+ *     .block()
+ *
+ * println(seen) // Prints "LogContext(requestId=7)"
  * ```
  */
 public class LogContextAccessor : ThreadLocalAccessor<LogContext> {

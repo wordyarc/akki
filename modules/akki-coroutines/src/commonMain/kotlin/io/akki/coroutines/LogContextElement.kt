@@ -19,15 +19,50 @@ import kotlinx.coroutines.withContext
  * the coroutine across dispatchers. Child coroutines inherit it.
  *
  * ```
- * runBlocking(LogContext.current().asContextElement()) { ... }          // bring the thread's context along
- * launch(Dispatchers.IO + LogContext.EMPTY.asContextElement()) { ... }  // start with no context
+ * val context = LogContext("requestId" to 7)
+ *
+ * runBlocking(context.asContextElement()) {
+ *     println(LogContext.current())         // Prints "LogContext(requestId=7)"
+ *     withContext(Dispatchers.Default) {
+ *         println(LogContext.current())     // Prints "LogContext(requestId=7)", but it's on another thread
+ *     }
+ *     launch(LogContext.EMPTY.asContextElement()) {
+ *         println(LogContext.current())     // Prints "LogContext()": this coroutine runs without the context
+ *     }
+ * }
+ * println(LogContext.current())             // Prints "LogContext()"
  * ```
+ *
+ * Without the element, a context stays on the thread where it was made current:
+ *
+ * ```
+ * withLogContext(context) {
+ *     runBlocking {
+ *         println(LogContext.current())     // Prints "LogContext(requestId=7)": still the same thread
+ *         withContext(Dispatchers.Default) {
+ *             println(LogContext.current()) // Prints "LogContext()": the context did not follow the coroutine
+ *         }
+ *     }
+ * }
+ * ```
+ *
+ * To fix this, use `runBlocking(LogContext.current().asContextElement())`.
  *
  * The coroutine gets exactly this context: nothing is merged in from the thread or from an outer element. To add
  * fields to the context of the running coroutine, use [withLogFields].
  *
- * Do not use [LogContext.enter] in such a coroutine: the entry is lost at the next suspension, and closing it
- * afterwards throws.
+ * Do not use [LogContext.enter] in such a coroutine. The entry is lost at the next suspension, and closing it
+ * afterwards throws:
+ *
+ * ```
+ * runBlocking(LogContext("a" to 1).asContextElement()) {
+ *     val entry = LogContext("b" to 2).enter() // WRONG: an entry belongs to a thread, not to a coroutine
+ *     println(LogContext.current())            // Prints "LogContext(b=2)"
+ *     yield()
+ *     println(LogContext.current())            // Prints "LogContext(a=1)": the entry is gone
+ *     entry.close()                            // Throws IllegalStateException
+ * }
+ * ```
  */
 public fun LogContext.asContextElement(): CoroutineContext.Element = LogContextElement(this)
 
@@ -39,8 +74,16 @@ public fun LogContext.asContextElement(): CoroutineContext.Element = LogContextE
  * context, the new value wins.
  *
  * ```
- * withLogFields("jobId" to job.id) {
- *     withContext(Dispatchers.IO) { log.info { "started" } } // carries jobId
+ * runBlocking {
+ *     withLogFields("requestId" to 7) {
+ *         withContext(Dispatchers.Default) {
+ *             println(LogContext.current()) // Prints "LogContext(requestId=7)"
+ *         }
+ *         withLogFields("step" to "validate") {
+ *             println(LogContext.current()) // Prints "LogContext(requestId=7, step=validate)"
+ *         }
+ *     }
+ *     println(LogContext.current())         // Prints "LogContext()"
  * }
  * ```
  *

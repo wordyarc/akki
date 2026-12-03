@@ -19,13 +19,23 @@ private val anyContextEntered = AtomicBoolean(false)
 /**
  * Runs [block] with [context] as the current thread's log context and returns the block's result.
  *
- * [context] replaces the current context instead of merging with it, so
- * `withLogContext(LogContext.EMPTY) { ... }` runs the block with no context at all. To add fields on top of the
- * current context, use [withLogFields]. The previous context is restored when the block finishes, even if it
- * throws.
+ * [context] replaces the current context instead of merging with it. The previous context is restored when the
+ * block finishes, even if it throws:
+ *
+ * ```
+ * withLogFields("requestId" to 7) {
+ *     withLogContext(LogContext("task" to "cleanup")) {
+ *         println(LogContext.current()) // Prints "LogContext(task=cleanup)": requestId is not inherited
+ *     }
+ *     println(LogContext.current())     // Prints "LogContext(requestId=7)"
+ * }
+ * ```
+ *
+ * To run a block with no context at all, pass [LogContext.EMPTY]. To add fields on top of the current context,
+ * use [withLogFields].
  *
  * A context belongs to its thread. The block cannot suspend, and threads or coroutines started inside it do not
- * inherit the context: hand it over with [wrap], or with `asContextElement` from `akki-coroutines`.
+ * inherit the context: pass it on with [wrap], or with `asContextElement` from `akki-coroutines`.
  */
 public inline fun <T> withLogContext(context: LogContext, crossinline block: () -> T): T {
     contract { callsInPlace(block, InvocationKind.EXACTLY_ONCE) }
@@ -39,10 +49,15 @@ public inline fun <T> withLogContext(context: LogContext, crossinline block: () 
  * a key is already there, the new value wins.
  *
  * ```
- * withLogFields("requestId" to request.id, "tenant" to tenant) {
- *     log.info { "accepted" }                                 // requestId, tenant
- *     withLogFields("step" to "validate") { log.debug("ok") } // requestId, tenant, step
+ * withLogFields("requestId" to 7, "tenant" to "acme") {
+ *     Log.named("example").info("accepted") // The record carries requestId=7 and tenant=acme
+ *
+ *     withLogFields("tenant" to "other", "step" to 1) {
+ *         println(LogContext.current())     // Prints "LogContext(requestId=7, tenant=other, step=1)"
+ *     }
+ *     println(LogContext.current())         // Prints "LogContext(requestId=7, tenant=acme)"
  * }
+ * println(LogContext.current())             // Prints "LogContext()"
  * ```
  *
  * The previous context is restored when the block finishes, even if it throws. The block cannot suspend; in
@@ -58,11 +73,19 @@ public inline fun <T> withLogFields(vararg fields: Pair<String, Any?>, crossinli
 /**
  * Wraps [task] so that it runs in this context, whichever thread calls it.
  *
- * A new thread starts with an empty context. To carry the current one into a thread pool, capture it when you
- * submit the task:
+ * A new thread starts with an empty context. To carry the current one into a thread pool, capture it when the
+ * task is submitted:
  *
  * ```
- * executor.submit(LogContext.current().wrap { handle(request) })
+ * val executor = Executors.newSingleThreadExecutor()
+ *
+ * withLogFields("requestId" to 7) {
+ *     val bare = executor.submit(Callable { LogContext.current() })
+ *     val wrapped = executor.submit(LogContext.current().wrap { LogContext.current() })
+ *
+ *     println(bare.get())    // Prints "LogContext()": the pool thread has no context
+ *     println(wrapped.get()) // Prints "LogContext(requestId=7)"
+ * }
  * ```
  *
  * While the task runs, this context replaces the worker thread's own context, which is restored afterwards.
@@ -74,13 +97,21 @@ public fun <T> LogContext.wrap(task: () -> T): () -> T = { withLogContext(this) 
  * Fields attached to every record written on a thread, such as a request id.
  *
  * ```
- * withLogFields("requestId" to request.id) {
- *     log.info { "accepted" } // carries requestId
+ * val context = LogContext("requestId" to 7, "tenant" to "acme")
+ *
+ * println(context + ("step" to 1))               // Prints "LogContext(requestId=7, tenant=acme, step=1)"
+ * println(context + LogContext("tenant" to "x")) // Prints "LogContext(requestId=7, tenant=x)"
+ * println(context - "tenant")                    // Prints "LogContext(requestId=7)"
+ * println(context["requestId"])                  // Prints "7"
+ * println("tenant" in context)                   // Prints "true"
+ *
+ * withLogContext(context) {
+ *     Log.named("example").info("accepted")      // The record carries requestId=7 and tenant=acme
  * }
  * ```
  *
  * A context is an immutable value: [plus] and [minus] return new contexts, two contexts with equal fields are
- * equal, and an instance is safe to share between threads. It does nothing until it is made current on a thread
+ * equal, and an instance is safe to share between threads. It takes effect only when made current on a thread
  * with [withLogContext], [withLogFields] or [enter]; [current] returns the context in effect.
  *
  * The context stays separate from a record's own fields. The backends that ship with akki write context fields
@@ -147,9 +178,19 @@ public class LogContext internal constructor(public val fields: Map<String, Any?
     /**
      * Makes this context current on the calling thread until the returned entry is closed.
      *
-     * Like [withLogContext], it replaces the current context. Prefer [withLogContext], which closes the entry for
-     * you; use `enter` where a block does not fit, such as a Java try-with-resources statement. Close entries on
-     * the thread that opened them, innermost first.
+     * Like [withLogContext], it replaces the current context. [withLogContext] is preferable, because it always
+     * closes the entry; `enter` is for code that a block cannot wrap, such as a Java try-with-resources statement.
+     * Entries must be closed on the thread that opened them, innermost first.
+     *
+     * ```
+     * val entry = LogContext("requestId" to 7).enter()
+     * try {
+     *     println(LogContext.current()) // Prints "LogContext(requestId=7)"
+     * } finally {
+     *     entry.close()
+     * }
+     * println(LogContext.current())     // Prints "LogContext()"
+     * ```
      */
     public fun enter(): Entry = Entry(this, contextEntries.get()).also(contextEntries::set)
 

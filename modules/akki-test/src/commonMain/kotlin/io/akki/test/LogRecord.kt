@@ -9,10 +9,27 @@ import io.akki.LogContext
  * Records compare by value, so a test can assert on a whole record:
  *
  * ```
- * assertEquals(LogRecord("orders", Level.INFO, "placed", fields = mapOf("id" to 1)), records.single())
+ * val records = recordLogs {
+ *     withLogFields("requestId" to 7) {
+ *         Log.named("orders").info("placed", fields = mapOf("id" to 1))
+ *     }
+ * }
+ * val record = records.single()
+ *
+ * println(record.fields)  // Prints "{id=1}"
+ * println(record.context) // Prints "LogContext(requestId=7)"
+ *
+ * val expected = LogRecord(
+ *     "orders",
+ *     Level.INFO,
+ *     "placed",
+ *     fields = mapOf("id" to 1),
+ *     context = LogContext("requestId" to 7),
+ * )
+ * println(record == expected) // Prints "true"
  * ```
  *
- * One caveat: [cause] is equal only to the same exception instance, because exceptions do not compare by value.
+ * Note that [cause] is equal only to the same exception instance, because exceptions do not compare by value.
  *
  * @property context the log context that was current on the logging thread when the record was written.
  */

@@ -5,18 +5,35 @@ import kotlin.jvm.JvmSynthetic
 /**
  * Adds a field to the record being written. Call it inside the message lambda of a [Logger] call.
  *
- * Unlike the `fields` argument, the value is computed only if the level is enabled:
+ * Unlike the `fields` argument, the value is computed only if the level is enabled. If the key is already set, by
+ * the `fields` argument or by an earlier call, the new value wins:
  *
  * ```
- * log.debug { field("queue", queue.dump()); "polled" }
+ * log.info(fields = mapOf("attempt" to 1)) {
+ *     field("attempt", 2)    // Replaces the value from the `fields` argument
+ *     field("elapsedMs", 15)
+ *     "retried"
+ * }
+ * // The record has the message "retried" and the fields {attempt=2, elapsedMs=15}
  * ```
  *
- * If the key is already set, by the `fields` argument or by an earlier call, the new value wins. The map passed
- * as the `fields` argument is never modified.
+ * The map passed as the `fields` argument is never modified.
  *
- * Watch out for name clashes. In a class that has its own `field(String, Any?)` function, a plain `field(...)`
- * call goes to that function, and the record silently gets nothing. Write `io.akki.field(...)` there. The
- * compiler plugin reports such calls with the `RECORD_FIELD_SHADOWED` warning.
+ * A member function takes precedence over this one. In a class that declares its own `field(String, Any?)`, an
+ * unqualified `field(...)` call resolves to the member, and the record gets no field:
+ *
+ * ```
+ * class Form {
+ *     fun field(name: String, value: Any?) {}
+ *
+ *     fun submit() {
+ *         log.info { field("id", 1); "submitted" }         // WRONG: calls Form.field, the record has no fields
+ *         log.info { io.akki.field("id", 1); "submitted" } // The record has the field id=1
+ *     }
+ * }
+ * ```
+ *
+ * The compiler plugin reports such calls with the `RECORD_FIELD_SHADOWED` warning.
  */
 @ExperimentalAkkiApi
 @JvmSynthetic
@@ -29,7 +46,8 @@ public fun field(key: String, value: Any?) {
  * Adds several fields to the record being written. Same as calling [field] for each pair, in order.
  *
  * ```
- * log.debug { fields("jobId" to job.id, "queue" to queue.dump()); "polled" }
+ * log.info { fields("attempt" to 2, "elapsedMs" to 15); "retried" }
+ * // The record has the fields {attempt=2, elapsedMs=15}
  * ```
  */
 @ExperimentalAkkiApi
@@ -53,16 +71,17 @@ public fun fields(fields: Map<String, Any?>) {
 /**
  * The record being written by a [Logger] call, available as a context parameter inside its message lambda.
  *
- * You do not use the scope directly: [field] and [fields] write to it. Name it in your own code only to move a
- * reusable set of fields into a function:
+ * The scope is not used directly: [field] and [fields] write to it. User code names it only as the context
+ * parameter of a function that adds a reusable set of fields:
  *
  * ```
  * context(_: RecordScope)
- * fun requestFields(request: Request) {
- *     fields("requestId" to request.id, "tenant" to request.tenant)
+ * fun attempt(number: Int, max: Int) {
+ *     fields("attempt" to number, "attemptsLeft" to max - number)
  * }
  *
- * log.info { requestFields(request); "accepted" }
+ * log.warn { attempt(2, max = 5); "retrying" }
+ * // The record has the fields {attempt=2, attemptsLeft=3}
  * ```
  *
  * A scope belongs to a single record and is not thread-safe. In Java the scope is the lambda's parameter and can

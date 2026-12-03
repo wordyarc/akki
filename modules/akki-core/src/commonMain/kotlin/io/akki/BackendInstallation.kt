@@ -10,12 +10,16 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 /**
  * A handle to a backend installed with [Log.install]. Closing it restores the previous backend.
  *
- * Installations nest like a stack and must be closed newest first. The easiest way to get that right is [use]:
+ * Installations form a stack: the most recent one must be closed first, which [use] ensures for a block. Closing
+ * out of order fails:
  *
  * ```
- * Log.install(backend).use {
- *     // every logger in the process writes to `backend` here
- * }
+ * val first = Log.install(backendA)
+ * val second = Log.install(backendB)
+ *
+ * first.close()  // Throws IllegalStateException: `second` is newer and still active
+ * second.close() // `backendA` is in effect again
+ * first.close()  // The backend from before `first` is in effect again
  * ```
  */
 public class BackendInstallation internal constructor(
@@ -27,10 +31,10 @@ public class BackendInstallation internal constructor(
     /**
      * Restores the backend that was in effect before this installation.
      *
-     * Closing an already closed installation does nothing. Can be called from any thread.
+     * Closing an already closed installation does nothing. This function can be called from any thread.
      *
-     * @throws IllegalStateException if a newer installation is still active. This one stays active and can be
-     * closed once the newer one is.
+     * @throws IllegalStateException if a newer installation is still active. This installation then stays active
+     * and can be closed after the newer one.
      */
     override fun close() {
         if (!active.compareAndSet(expectedValue = true, newValue = false)) return

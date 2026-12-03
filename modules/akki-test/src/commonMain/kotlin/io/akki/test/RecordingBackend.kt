@@ -15,8 +15,13 @@ import io.akki.test.internal.LockFreeAppendList
  *
  * ```
  * val backend = RecordingBackend()
- * Log.install(backend).use { service.handleInParallel() }
- * assertEquals(3, backend.records.size)
+ * val log = Log.named("example")
+ *
+ * Log.install(backend).use {
+ *     val threads = List(3) { number -> thread { log.info("from thread $number") } }
+ *     threads.forEach { it.join() }
+ * }
+ * println(backend.records.size) // Prints "3"
  * ```
  *
  * @param minLevel the lowest level to record. Lower levels are disabled.
@@ -27,8 +32,8 @@ public class RecordingBackend(
     private val recorded: LockFreeAppendList<LogRecord> = LockFreeAppendList()
 
     /**
-     * A snapshot of the records received so far, in order. Later records do not show up in a list you already
-     * hold.
+     * A snapshot of the records received so far, in order. Records written later do not appear in a list returned
+     * earlier.
      */
     public val records: List<LogRecord>
         get() = recorded.toList()

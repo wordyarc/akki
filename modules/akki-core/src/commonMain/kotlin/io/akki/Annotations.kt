@@ -38,10 +38,9 @@ public annotation class DelicateAkkiApi
 public annotation class ExperimentalAkkiApi
 
 /**
- * Marks API that akki modules use to talk to each other.
+ * Marks declarations that are internal to akki and are public only so that its modules can use each other.
  *
- * It is public for technical reasons only. Do not use it outside akki: it can change or disappear in any release
- * without notice.
+ * They must not be used outside akki: they can change or disappear in any release without notice.
  */
 @MustBeDocumented
 @Retention(AnnotationRetention.BINARY)

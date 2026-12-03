@@ -3,9 +3,9 @@ package io.akki.backend
 import io.akki.Level
 
 /**
- * Where log records go: a logging framework, a file, a list in a test.
+ * A destination of log records, such as a logging framework, a file or an in-memory list.
  *
- * akki talks to a backend in three steps: [bind] once per logger, [LoggerBinding.resolve] for every record, and
+ * akki uses a backend in three steps: [bind] once per logger, [LoggerBinding.resolve] for every record, and
  * [Sink.emit] if the level is enabled.
  *
  * ```
@@ -15,6 +15,12 @@ import io.akki.Level
  *         return LoggerBinding { level -> if (level >= Level.INFO) sink else null }
  *     }
  * }
+ *
+ * // What akki does for `Log.named("example").info("hello")`:
+ * val binding = ConsoleBackend().bind("example")               // Once per logger
+ * binding.resolve(Level.INFO)?.emit("hello", null, emptyMap()) // Prints "example - hello"
+ *
+ * println(binding.resolve(Level.DEBUG))                        // Prints "null": a DEBUG message is never built
  * ```
  *
  * All three are called concurrently from the threads that log, so they must be thread-safe.
@@ -34,14 +40,14 @@ public fun interface LogBackend {
     /**
      * Returns the binding for the logger named [loggerName].
      *
-     * Normally called once per logger, so this is the place for the by-name lookup in the underlying framework.
-     * It can be called again for the same name: when threads race on a logger's first record, and after a
-     * failure.
+     * This function is normally called once per logger, so the lookup by name in the underlying framework belongs
+     * here. It can be called again for the same name: when several threads write the first record of a logger
+     * concurrently, and after a failure.
      *
      * If this function throws, the code that logs is not affected: the record is dropped, and the failure is
      * reported to stderr once per backend. The next record tries again. Two cases differ on the JVM: after a
-     * `LinkageError` the logger stays silent until another backend is installed, and a `VirtualMachineError` is
-     * rethrown to the code that logs.
+     * `LinkageError` the logger stays disabled until another backend is installed, and a `VirtualMachineError`
+     * is rethrown to the code that logs.
      */
     public fun bind(loggerName: String): LoggerBinding
 }
@@ -53,10 +59,10 @@ public fun interface LoggerBinding {
     /**
      * Returns the sink for records at [level], or `null` if the level is disabled for this logger.
      *
-     * Called for every record and every [Logger.isEnabled][io.akki.Logger.isEnabled] check, before the message
-     * is built: if it returns `null`, the message lambda never runs. Keep it fast, and return sinks created in
-     * advance. The result is not cached, so it can change between calls, for example after the logging
-     * configuration is reloaded.
+     * This function is called for every record and every [Logger.isEnabled][io.akki.Logger.isEnabled] check,
+     * before the message is built: if it returns `null`, the message lambda never runs. It should be fast and
+     * return sinks created in advance. The result is not cached, so it can change between calls, for example
+     * after the logging configuration is reloaded.
      *
      * If this function throws, the record is dropped, as with a failure in [LogBackend.bind].
      */
@@ -70,8 +76,8 @@ public fun interface Sink {
     /**
      * Writes one record.
      *
-     * Called on the thread that logs. For Kotlin callers the logging functions are inlined, so the direct caller
-     * of `emit` is the user's code, and a backend can report it as the source location.
+     * This function is called on the thread that logs. For Kotlin callers the logging functions are inlined, so
+     * the direct caller of `emit` is the user's code, and a backend can report it as the source location.
      *
      * [fields] are the record's own fields, possibly none. The map can be the very instance the caller passed,
      * not a copy. The log context is not included: read it with
