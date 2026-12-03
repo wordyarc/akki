@@ -25,6 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import org.junit.jupiter.api.io.TempDir
 import org.slf4j.LoggerFactory
@@ -281,6 +282,53 @@ class Slf4jDiscoveryTest {
         assertFalse(output.contains("requestId=\"7\""), output)
     }
 
+    @Test
+    fun `the target value ignores case and separators`() {
+        val output = captureStderr {
+            assertEquals("KEY_VALUE_PAIRS", contextTarget("KEY_VALUE_PAIRS"))
+            assertEquals("MDC", contextTarget("Mdc"))
+        }
+
+        assertEquals("", output)
+    }
+
+    @Test
+    fun `an unknown target value is reported once and keeps key value pairs`() {
+        val output = captureStderr {
+            withProperty(CONTEXT_PROPERTY, "both") {
+                URLClassLoader(classpath().urls(), ClassLoader.getPlatformClassLoader()).use { loader ->
+                    loader.loadClass(Slf4jBackend::class.java.name).getConstructor().newInstance()
+                    assertNotNull(loader.createBackend())
+                    assertEquals("KEY_VALUE_PAIRS", loader.contextTarget())
+                }
+            }
+        }
+
+        assertEquals(1, output.split(UNKNOWN_TARGET).size - 1, output)
+    }
+
+    @Test
+    fun `a selected slf4j backend without a provider reports an unknown target value once`() {
+        val output = captureStderr {
+            withProperty(BACKEND_PROPERTY, Slf4jBackend::class.java.name) {
+                withProperty(CONTEXT_PROPERTY, "both") {
+                    URLClassLoader(classpath().without("logback-").urls(), ClassLoader.getPlatformClassLoader())
+                        .use { it.writeLog() }
+                }
+            }
+        }
+
+        assertEquals(1, output.split(UNKNOWN_TARGET).size - 1, output)
+        assertContains(output, "INFO  discovered - from isolated runtime")
+    }
+
+    private fun contextTarget(value: String): String = withProperty(CONTEXT_PROPERTY, value) {
+        URLClassLoader(classpath().urls(), ClassLoader.getPlatformClassLoader()).use { it.contextTarget() }
+    }
+
+    private fun ClassLoader.contextTarget(): String =
+        loadClass("io.akki.slf4j.Slf4jSettingsKt").getMethod("getConfiguredContextTarget").invoke(null).toString()
+
     private fun Path.akkiProperties(content: String) {
         val file = resolve("META-INF/akki.properties")
         file.parent.createDirectories()
@@ -381,3 +429,6 @@ private const val PROVIDER_PROPERTY: String = "slf4j.provider"
 private const val BACKEND_PROPERTY: String = "io.akki.backend"
 private const val INITIALIZER: String = "slf4j-initializer"
 private const val SLF4J_HINT: String = "Add an SLF4J 2 provider to the runtime classpath, for example logback-classic."
+private const val UNKNOWN_TARGET: String =
+    "akki: unknown value 'both' set by the system property '$CONTEXT_PROPERTY': " +
+        "expected 'key-value-pairs' or 'mdc'; using 'key-value-pairs'\n"

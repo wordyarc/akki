@@ -11,7 +11,7 @@ internal class Slf4jBackendFactory : LogBackendFactory {
     override val backendClassName: String = Slf4jBackend::class.java.name
 
     override fun createBackend(): LogBackend? {
-        val target = configuredContextTarget()
+        val target = configuredContextTarget
         return if (isProviderDeclared()) createSlf4jBackend(target) else null
     }
 

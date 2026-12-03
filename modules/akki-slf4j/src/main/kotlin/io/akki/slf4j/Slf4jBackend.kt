@@ -47,11 +47,12 @@ public class Slf4jBackend : LogBackend {
     private val target: ContextTarget
 
     /**
-     * Creates a backend configured by the `io.akki.slf4j.context` setting, which is read at this point.
+     * Creates a backend configured by the `io.akki.slf4j.context` setting.
      *
-     * An unknown value is reported to stderr, and the backend falls back to key-value pairs.
+     * The setting is read once, when `akki-slf4j` is first used: changing the system property afterwards has no
+     * effect. An unknown value is reported to stderr once, and every backend falls back to key-value pairs.
      */
-    public constructor() : this(configuredContextTarget())
+    public constructor() : this(configuredContextTarget)
 
     internal constructor(target: ContextTarget) {
         this.target = target

@@ -14,11 +14,11 @@ internal enum class ContextTarget {
     MDC,
 }
 
-internal fun configuredContextTarget(): ContextTarget {
+internal val configuredContextTarget: ContextTarget by lazy {
     AkkiProperties.resourceSettings(SLF4J_PROPERTY_PREFIX).forEach { (name, setting) ->
         if (name != CONTEXT_PROPERTY) {
             System.err.println("akki: unknown property ${setting.source}: expected '$CONTEXT_PROPERTY'; ignoring it")
         }
     }
-    return AkkiProperties[CONTEXT_PROPERTY].toEnum(ContextTarget.KEY_VALUE_PAIRS)
+    AkkiProperties[CONTEXT_PROPERTY].toEnum(ContextTarget.KEY_VALUE_PAIRS)
 }
