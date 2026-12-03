@@ -156,6 +156,20 @@ class JvmBackendPropertyTest {
         assertContains(output, "backend=$SECOND")
     }
 
+    @Test
+    fun `a core on the bootstrap class path selects a declared backend`(@TempDir directory: Path): Unit {
+        val (exit, output) = probe(
+            BackendProbe::class.java,
+            properties = mapOf(BACKEND_PROPERTY to SECOND),
+            resources = listOf(directory.declareProbeBackends()),
+            onBootstrapClassPath = true,
+        )
+
+        assertEquals(0, exit, output)
+        assertContains(output, "core loader=null")
+        assertContains(output, "backend=$SECOND")
+    }
+
     private fun Path.declareProbeBackends(): Path {
         resolve("META-INF/services/${LogBackend::class.java.name}").also { it.parent.createDirectories() }
             .writeText("$FIRST\n$SECOND\n")
@@ -183,6 +197,7 @@ object BackendProbe {
     @JvmStatic
     fun main(args: Array<String>) {
         println("entered main")
+        println("core loader=" + Log::class.java.classLoader)
         println("name=" + Log.of<Owner.Nested>().name)
         Log.named("probe").info("record")
     }

@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 
 @OptIn(InternalAkkiApi::class)
-internal fun discover(loader: ClassLoader, selected: Setting? = null): LogBackend {
+internal fun discover(loader: ClassLoader?, selected: Setting? = null): LogBackend {
     val services = Services(loader)
     val declared = services.load(LogBackend::class.java)
     if (selected != null) select(selected, declared, services)?.let { return it }
@@ -117,7 +117,7 @@ private inline fun <T : Any> LogBackendFactory.isolated(call: LogBackendFactory.
         null
     }
 
-private class Services(private val loader: ClassLoader) {
+private class Services(private val loader: ClassLoader?) {
     var isComplete: Boolean = true
         private set
 
