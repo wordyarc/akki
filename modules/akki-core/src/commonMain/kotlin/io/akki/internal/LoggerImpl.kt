@@ -40,7 +40,12 @@ internal class LoggerImpl(override val name: String) : Logger() {
             if (!created.isFailed || current.isFailed) return current
             expected = current
         }
+        unbindIfInactive(created)
         return created
+    }
+
+    private fun unbindIfInactive(current: Binding) {
+        if (!BackendRegistry.isCurrent(current.backend)) binding.compareAndSet(current, null)
     }
 
     private fun bind(backend: LogBackend): LoggerBinding? =
@@ -74,7 +79,10 @@ internal class LoggerImpl(override val name: String) : Logger() {
                 delegate.resolve(level)
             } catch (failure: Throwable) {
                 if (failure.isFatal) throw failure
-                if (failure.isPermanent) binding.compareAndSet(this, Binding(backend, FAILED))
+                if (failure.isPermanent) {
+                    val failed = Binding(backend, FAILED)
+                    if (binding.compareAndSet(this, failed)) unbindIfInactive(failed)
+                }
                 report(backend, failure)
                 null
             }

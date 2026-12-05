@@ -11,7 +11,7 @@ internal object BackendRegistry {
         DefaultBackend("akki: backend discovery is in progress, writing INFO and higher to stderr."),
     )
     private val current = AtomicReference(initial)
-    private val reportedBackend = AtomicReference<LogBackend?>(null)
+    private val reportedBackend = AtomicReference<WeakReference<LogBackend>?>(null)
 
     fun backend(): LogBackend {
         val state = current.load()
@@ -21,6 +21,8 @@ internal object BackendRegistry {
         return current.load().backend
     }
 
+    fun isCurrent(backend: LogBackend): Boolean = current.load().backend === backend
+
     fun install(backend: LogBackend): BackendInstallation {
         val installed = BackendState(backend)
         val previous = current.exchange(installed)
@@ -29,7 +31,8 @@ internal object BackendRegistry {
                 false
             } else {
                 unbindLoggers(backend)
-                reportedBackend.compareAndSet(backend, null)
+                val reported = reportedBackend.load()
+                if (reported?.get() === backend) reportedBackend.compareAndSet(reported, null)
                 true
             }
         }
@@ -37,7 +40,7 @@ internal object BackendRegistry {
 
     fun claimFailureReport(backend: LogBackend): Boolean {
         val reported = reportedBackend.load()
-        return reported !== backend && reportedBackend.compareAndSet(reported, backend)
+        return reported?.get() !== backend && reportedBackend.compareAndSet(reported, WeakReference(backend))
     }
 
     private class BackendState(val backend: LogBackend)

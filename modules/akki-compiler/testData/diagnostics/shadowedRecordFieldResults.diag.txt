@@ -1,0 +1,17 @@
+/shadowedRecordFieldResults.kt:23:17: warning: This call goes to 'fixture.Form.field', not to 'io.akki.field', and the record does not get these fields. Call 'io.akki.field' by its qualified name to write them.
+
+/shadowedRecordFieldResults.kt:33:28: warning: This call goes to 'fixture.Form.field', not to 'io.akki.field', and the record does not get these fields. Call 'io.akki.field' by its qualified name to write them.
+
+/shadowedRecordFieldResults.kt:33:48: warning: This call goes to 'fixture.Form.field', not to 'io.akki.field', and the record does not get these fields. Call 'io.akki.field' by its qualified name to write them.
+
+/shadowedRecordFieldResults.kt:38:30: warning: This call goes to 'fixture.Form.fields', not to 'io.akki.fields', and the record does not get these fields. Call 'io.akki.fields' by its qualified name to write them.
+
+/shadowedRecordFieldResults.kt:39:25: warning: This call goes to 'fixture.Form.fields', not to 'io.akki.fields', and the record does not get these fields. Call 'io.akki.fields' by its qualified name to write them.
+
+/shadowedRecordFieldResults.kt:44:19: warning: This call goes to 'fixture.Form.field', not to 'io.akki.field', and the record does not get these fields. Call 'io.akki.field' by its qualified name to write them.
+
+/shadowedRecordFieldResults.kt:44:59: warning: This call goes to 'fixture.Form.field', not to 'io.akki.field', and the record does not get these fields. Call 'io.akki.field' by its qualified name to write them.
+
+/shadowedRecordFieldResults.kt:48:41: warning: This call goes to 'fixture.Form.field', not to 'io.akki.field', and the record does not get these fields. Call 'io.akki.field' by its qualified name to write them.
+
+/shadowedRecordFieldResults.kt:51:33: warning: This call goes to 'fixture.Form.field', not to 'io.akki.field', and the record does not get these fields. Call 'io.akki.field' by its qualified name to write them.

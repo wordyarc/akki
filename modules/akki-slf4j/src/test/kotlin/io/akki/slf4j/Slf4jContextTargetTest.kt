@@ -11,6 +11,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import org.slf4j.LoggerFactory
 import org.slf4j.MDC
@@ -61,6 +62,46 @@ class Slf4jContextTargetTest {
 
         assertEquals(emptyMap<String, String>(), appender.list.single().mdcPropertyMap)
         assertNull(MDC.getCopyOfContextMap())
+    }
+
+    @Test
+    fun `the mdc target restores keys whose previous values were null`() {
+        MDC.put("requestId", null)
+        MDC.put("tenant", null)
+        MDC.put("traceId", "t-1")
+        val previous = MDC.getCopyOfContextMap()
+
+        withTarget(ContextTarget.MDC) {
+            withLogFields("requestId" to 7) {
+                Log.named("mdc.null").info("record", fields = mapOf("tenant" to "acme", "orderId" to 42))
+            }
+        }
+
+        assertEquals(
+            mapOf("requestId" to "7", "tenant" to "acme", "traceId" to "t-1", "orderId" to "42"),
+            appender.list.single().mdcPropertyMap,
+        )
+        assertEquals(previous, MDC.getCopyOfContextMap())
+    }
+
+    @Test
+    fun `the mdc target restores null values when a field fails to render`() {
+        MDC.put("requestId", null)
+        val previous = MDC.getCopyOfContextMap()
+        val broken = object {
+            override fun toString(): String = error("broken field")
+        }
+
+        withTarget(ContextTarget.MDC) {
+            withLogFields("requestId" to 7) {
+                assertFailsWith<IllegalStateException> {
+                    Log.named("mdc.null.failure").info("record", fields = mapOf("broken" to broken))
+                }
+            }
+        }
+
+        assertEquals(emptyList(), appender.list)
+        assertEquals(previous, MDC.getCopyOfContextMap())
     }
 
     @Test

@@ -2,12 +2,19 @@ package io.akki.internal
 
 import io.akki.backend.LoggerBinding
 import java.util.concurrent.ConcurrentHashMap
+import java.lang.ref.WeakReference as JavaWeakReference
 
 internal actual fun printlnToStdErr(message: String): Unit = System.err.println(message)
 
 internal actual val Throwable.isFatal: Boolean get() = this is VirtualMachineError
 
 internal actual val Throwable.isPermanent: Boolean get() = this is LinkageError
+
+internal actual class WeakReference<T : Any> actual constructor(value: T) {
+    private val reference = JavaWeakReference(value)
+
+    actual fun get(): T? = reference.get()
+}
 
 internal actual class ThreadSlot<T : Any> actual constructor() {
     private val values = ThreadLocal<T?>()

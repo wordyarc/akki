@@ -5,14 +5,22 @@ import io.akki.compiler.AkkiNames
 import io.akki.compiler.linked
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
+import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirFunctionCallChecker
+import org.jetbrains.kotlin.fir.declarations.FirAnonymousInitializer
+import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.expressions.FirBlock
+import org.jetbrains.kotlin.fir.expressions.FirCatch
 import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirFunctionCall
+import org.jetbrains.kotlin.fir.expressions.FirLoop
+import org.jetbrains.kotlin.fir.expressions.FirTryExpression
 import org.jetbrains.kotlin.fir.expressions.FirVarargArgumentsExpression
+import org.jetbrains.kotlin.fir.expressions.FirWhenBranch
+import org.jetbrains.kotlin.fir.expressions.FirWhenExpression
 import org.jetbrains.kotlin.fir.expressions.arguments
 import org.jetbrains.kotlin.fir.expressions.unwrapArgument
 import org.jetbrains.kotlin.fir.references.toResolvedNamedFunctionSymbol
@@ -51,8 +59,24 @@ internal object RecordFieldShadowingChecker : FirFunctionCallChecker(MppCheckerK
         }
     }
 
-    private fun CheckerContext.isStatement(): Boolean =
-        containingElements.run { getOrNull(lastIndex - 1) } is FirBlock
+    private fun CheckerContext.isStatement(): Boolean {
+        var value: FirElement = containingElements.last()
+        for (index in containingElements.lastIndex - 1 downTo 0) {
+            val parent = containingElements[index]
+            when (parent) {
+                is FirBlock -> if (parent.isUnitCoerced || parent.statements.lastOrNull() !== value) return true
+                is FirWhenBranch -> if (parent.result !== value) return false
+                is FirWhenExpression -> if (value !is FirWhenBranch) return false
+                is FirTryExpression -> if (parent.finallyBlock === value) return true
+                is FirCatch -> if (parent.block !== value) return false
+                is FirLoop -> return parent.block === value
+                is FirFunction, is FirAnonymousInitializer -> return true
+                else -> return false
+            }
+            value = parent
+        }
+        return false
+    }
 
     private fun FirBasedSymbol<*>.takesRecordScope(session: FirSession): Boolean =
         this is FirCallableSymbol<*> && contextParameterSymbols.any {

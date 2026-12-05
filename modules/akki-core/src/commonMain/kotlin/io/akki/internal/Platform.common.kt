@@ -21,6 +21,10 @@ internal expect val Throwable.isFatal: Boolean
 
 internal expect val Throwable.isPermanent: Boolean
 
+internal expect class WeakReference<T : Any>(value: T) {
+    fun get(): T?
+}
+
 internal expect class ThreadSlot<T : Any>() {
     fun get(): T?
 

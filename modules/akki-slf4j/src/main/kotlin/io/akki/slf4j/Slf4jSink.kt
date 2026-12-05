@@ -43,22 +43,18 @@ internal class Slf4jSink(
             return
         }
         val keys = ArrayList<String>(capacity)
-        val previous = ArrayList<String?>(capacity)
+        val previous = MDC.getCopyOfContextMap().orEmpty()
         try {
-            context.forEachFieldWith(fields) { key, value -> put(key, value, keys, previous) }
+            context.forEachFieldWith(fields) { key, value ->
+                keys += key
+                MDC.put(key, value.toString())
+            }
             event.log(message)
         } finally {
-            for (index in keys.indices.reversed()) {
-                val before = previous[index]
-                if (before == null) MDC.remove(keys[index]) else MDC.put(keys[index], before)
+            for (key in keys.asReversed()) {
+                if (key in previous) MDC.put(key, previous[key]) else MDC.remove(key)
             }
         }
-    }
-
-    private fun put(key: String, value: Any?, keys: MutableList<String>, previous: MutableList<String?>) {
-        keys += key
-        previous += MDC.get(key)
-        MDC.put(key, value.toString())
     }
 
     private companion object {
